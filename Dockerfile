@@ -14,8 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt \
     && useradd --no-log-init --uid 10001 --gid 10001 bear \
     && install -d -m 0700 -o bear -g bear /data
 ENV DJANGO_SETTINGS_MODULE=personal_settings \
-    BLOG_HOST=jvillegasd.com EDITOR_HOST=edit.jvillegasd.com \
-    BLOG_TITLE=jvillegasd
+    BLOG_TITLE="My blog"
 COPY --from=source /source/ .
 COPY <<'NOTICE' /app/MODIFICATIONS.md
 This copy of Bear Blog includes a separate single-owner deployment configuration.
@@ -27,6 +26,8 @@ COPY --chmod=644 app/*.py /app/
 COPY --chmod=755 <<'SH' /app/start
 #!/bin/sh
 set -eu
+: "${BLOG_HOST:?Set BLOG_HOST to the public hostname}"
+: "${EDITOR_HOST:?Set EDITOR_HOST to the editor hostname}"
 if ! mountpoint -q /data; then
     echo "Mount persistent storage at /data before starting Bear Blog." >&2
     exit 1
@@ -37,7 +38,8 @@ python bootstrap_blog.py
 exec gunicorn conf.wsgi --bind 0.0.0.0:8000 --workers 1 --threads 2 --access-logfile -
 SH
 
-RUN SECRET=build-only python manage.py collectstatic --noinput --verbosity=0
+RUN SECRET=build-only BLOG_HOST=blog.invalid EDITOR_HOST=edit.invalid \
+    python manage.py collectstatic --noinput --verbosity=0
 USER 10001:10001
 EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=3s --start-period=30s \
