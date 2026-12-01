@@ -56,7 +56,7 @@ The app uploads a copy of the SQLite database to Cloudflare R2. The backup does 
 
 	| Variable | Value |
 	|---|---|
-	| `R2_ENDPOINT` | S3 API endpoint |
+	| `R2_ENDPOINT` | HTTPS S3 API endpoint, such as `https://<ACCOUNT_ID>.r2.cloudflarestorage.com` |
 	| `R2_BUCKET` | Bucket name |
 	| `R2_ACCESS_KEY_ID` | Access key ID |
 	| `R2_SECRET_ACCESS_KEY` | Secret access key |

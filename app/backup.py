@@ -13,6 +13,7 @@ import tempfile
 from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
@@ -29,6 +30,13 @@ def r2_environment():
     missing = [key for key, value in values.items() if not value or value.startswith("{{")]
     if missing:
         raise SystemExit("Missing or unresolved R2 runtime variables: " + ", ".join(missing))
+    try:
+        endpoint = urlsplit(values["R2_ENDPOINT"])
+        secure_endpoint = endpoint.scheme == "https" and endpoint.hostname
+    except ValueError:
+        secure_endpoint = False
+    if not secure_endpoint:
+        raise SystemExit("R2_ENDPOINT must be an HTTPS URL with a hostname")
     return values
 
 
