@@ -2,7 +2,6 @@
 """Snapshot Bear Blog SQLite and verify the R2 copy from inside the app."""
 
 import argparse
-import configparser
 import fcntl
 import gzip
 import hashlib
@@ -22,6 +21,15 @@ from botocore.config import Config
 
 DATA = Path("/data")
 BACKUP = DATA / "backup"
+R2_KEYS = ("R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+
+
+def r2_environment():
+    values = {key: os.environ.get(key, "") for key in R2_KEYS}
+    missing = [key for key, value in values.items() if not value or value.startswith("{{")]
+    if missing:
+        raise SystemExit("Missing or unresolved R2 runtime variables: " + ", ".join(missing))
+    return values
 
 
 def write_snapshot(snapshot):
@@ -32,16 +40,12 @@ def write_snapshot(snapshot):
                 raise RuntimeError("SQLite snapshot failed integrity_check")
 
 
-def upload_and_verify(archive):
-    config = configparser.ConfigParser(interpolation=None)
-    with (BACKUP / "r2.conf").open() as settings:
-        config.read_file(settings)
-    remote = config["r2"]
+def upload_and_verify(archive, remote):
     client = boto3.client(
         "s3",
-        endpoint_url=remote["endpoint"],
-        aws_access_key_id=remote["access_key_id"],
-        aws_secret_access_key=remote["secret_access_key"],
+        endpoint_url=remote["R2_ENDPOINT"],
+        aws_access_key_id=remote["R2_ACCESS_KEY_ID"],
+        aws_secret_access_key=remote["R2_SECRET_ACCESS_KEY"],
         region_name="auto",
         config=Config(
             connect_timeout=15,
@@ -52,7 +56,7 @@ def upload_and_verify(archive):
             s3={"addressing_style": "path"},
         ),
     )
-    bucket = remote["bucket"]
+    bucket = remote["R2_BUCKET"]
     stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
     key = f"personal-blog/sqlite/bearblog-{stamp}-{uuid4().hex[:8]}.sqlite3.gz"
     with archive.open("rb") as content:
@@ -78,6 +82,7 @@ def main():
     if args.scheduled and datetime.now(ZoneInfo("Europe/Berlin")).hour != 3:
         print("Skipped: this UTC slot is outside the 03:00 hour in Europe/Berlin.", flush=True)
         return
+    remote = r2_environment()
     signal.signal(signal.SIGTERM, stop_backup)
     os.umask(0o077)
     with (BACKUP / "backup.lock").open("a") as lock:
@@ -89,7 +94,7 @@ def main():
             with snapshot.open("rb") as source, gzip.open(archive, "wb") as compressed:
                 shutil.copyfileobj(source, compressed)
             snapshot.unlink()
-            upload_and_verify(archive)
+            upload_and_verify(archive, remote)
 
 
 if __name__ == "__main__":

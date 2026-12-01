@@ -18,7 +18,7 @@ Use that login at `https://edit.jvillegasd.com/accounts/login/`. The editor mana
 
 `scripts/backup-bearblog-container.py` runs inside the application container. It takes a consistent SQLite snapshot, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original.
 
-The live script is `/data/backup/backup.py`. The volume also holds `/data/backup/r2.conf` with permissions `0600`. Its `[r2]` section supplies `endpoint`, `bucket`, `access_key_id`, and `secret_access_key` for a private bucket and a bucket-scoped S3 API token with Object Read & Write access. Store credentials outside source control.
+The live script is `/data/backup/backup.py`. It reads `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` from its container environment. In Coolify, set each app variable to the corresponding project-wide reference, such as `{{project.R2_ENDPOINT}}`, and enable it for runtime only. Lock both credential values at the project level and use a private bucket with a bucket-scoped S3 API token with Object Read & Write access.
 
 In Coolify, open the `personal-blog` application and select **Scheduled Tasks → Back up Bear Blog SQLite to R2**. Coolify runs the task at 01:15 and 02:15 UTC and the script uploads only in the 03:00 Europe/Berlin hour, preserving 03:15 through daylight saving. The other slot records a skip message in its output. For an immediate upload at any time, run `timeout -k 5 300 python /data/backup/backup.py` in the application terminal. The target is `personal-blog/sqlite/` in the R2 bucket.
 
