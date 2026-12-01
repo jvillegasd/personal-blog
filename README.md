@@ -2,7 +2,7 @@
 
 # 🐻 Personal Blog
 
-**A single-owner [Bear Blog](https://github.com/HermanMartinus/bearblog), packaged in one Dockerfile and deployed with Coolify.**
+**A single-owner [Bear Blog](https://github.com/HermanMartinus/bearblog), packaged with Docker and deployed with Coolify.**
 
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fjvillegasd.com&label=jvillegasd.com)](https://jvillegasd.com)
 ![Python 3.13](https://img.shields.io/badge/Python-3.13-3776AB?logo=python&logoColor=white)
@@ -46,15 +46,15 @@ flowchart LR
     App -->|database backup| R2[(Cloudflare R2)]
 ```
 
-The [`Dockerfile`](Dockerfile) holds the whole deployment. It downloads the pinned Bear Blog source and adds these files:
+The [`Dockerfile`](Dockerfile) downloads the pinned Bear Blog source, copies the Python files from [`app/`](app) into the image, and defines the `start` script:
 
-| File in the image | Purpose |
+| File | Purpose |
 |---|---|
-| `personal_settings.py` | Domains, HTTPS, SQLite on `/data`, signing key, outgoing email turned off |
-| `personal_requests.py` | Health check, blocked routes, public and editor domain separation |
-| `bootstrap_blog.py` | Creates the signing key, default style, owner and blog when missing |
-| `start` | Requires a `/data` mount, runs migrations and starts Gunicorn |
-| `backup.py` | Snapshots the database and uploads it to R2 |
+| [`app/personal_settings.py`](app/personal_settings.py) | Domains, HTTPS, SQLite on `/data`, signing key, outgoing email turned off |
+| [`app/personal_requests.py`](app/personal_requests.py) | Health check, blocked routes, public and editor domain separation |
+| [`app/bootstrap_blog.py`](app/bootstrap_blog.py) | Creates the signing key, default style, owner and blog when missing |
+| `start` (in the `Dockerfile`) | Requires a `/data` mount, runs migrations and starts Gunicorn |
+| [`app/backup.py`](app/backup.py) | Snapshots the database and uploads it to R2 |
 
 ## 🚀 Deploy with Coolify
 
@@ -105,7 +105,7 @@ Then add a Coolify **Scheduled Task**:
 | Frequency (UTC) | `15 1,2 * * *` |
 | Timeout | `330` seconds |
 
-The task runs in two UTC slots, and `--scheduled` uploads only during the 03:00 hour in `Europe/Berlin`. This keeps the backup at 03:15 across daylight saving changes. The time zone is set in `backup.py`.
+The task runs in two UTC slots, and `--scheduled` uploads only during the 03:00 hour in `Europe/Berlin`. This keeps the backup at 03:15 across daylight saving changes. The time zone is set in `app/backup.py`.
 
 To back up immediately:
 
