@@ -16,15 +16,19 @@ Use that login at `https://edit.jvillegasd.com/accounts/login/`. The editor mana
 
 ## Database backups
 
-`scripts/backup-bearblog-container.py` runs inside the application container. It takes a consistent SQLite snapshot, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original.
+The backup script is embedded in the `Dockerfile` and installed in the image as `/app/backup.py`, so every deployment includes it. To change it, edit the `Dockerfile`, paste it into Coolify, and redeploy. It takes a consistent SQLite snapshot, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original.
 
-The live script is `/data/backup/backup.py`. It reads `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` from its container environment. In Coolify, set each app variable to the corresponding project-wide reference, such as `{{project.R2_ENDPOINT}}`, and enable it for runtime only. Lock both credential values at the project level and use a private bucket with a bucket-scoped S3 API token with Object Read & Write access.
+It reads `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, and `R2_SECRET_ACCESS_KEY` from its container environment. In Coolify, set each app variable to the corresponding project-wide reference, such as `{{project.R2_ENDPOINT}}`, and enable it for runtime only. Lock both credential values at the project level and use a private bucket with a bucket-scoped S3 API token with Object Read & Write access.
 
-In Coolify, open the `personal-blog` application and select **Scheduled Tasks → Back up Bear Blog SQLite to R2**. Coolify runs the task at 01:15 and 02:15 UTC and the script uploads only in the 03:00 Europe/Berlin hour, preserving 03:15 through daylight saving. The other slot records a skip message in its output. For an immediate upload at any time, run `timeout -k 5 300 python /data/backup/backup.py` in the application terminal. The target is `personal-blog/sqlite/` in the R2 bucket.
+In Coolify, open the `personal-blog` application and select **Scheduled Tasks → Back up Bear Blog SQLite to R2**. Coolify runs the task at 01:15 and 02:15 UTC and the script uploads only in the 03:00 Europe/Berlin hour, preserving 03:15 through daylight saving. The other slot records a skip message in its output. For an immediate upload at any time, run `timeout -k 5 300 python /app/backup.py` in the application terminal. The target is `personal-blog/sqlite/` in the R2 bucket. The scheduled task command is `timeout -k 5 300 python /app/backup.py --scheduled`.
 
 The previous host cron entry is disabled. Its script and private rclone config on `targon` are available for rollback.
 
-To check a restore, download an object into a private directory, decompress it to a new file, and run SQLite's `PRAGMA integrity_check` on that copy. Stop application writes before replacing a production database. These backups cover the SQLite file. Keep the Django signing key and any future media storage recoverable separately.
+To check a restore, download an object into a private directory, decompress it to a new file, and run SQLite's `PRAGMA integrity_check` on that copy. Stop application writes before replacing a production database. These backups cover the SQLite file. Keep any future media storage recoverable separately.
+
+## Django signing key
+
+The first start writes a random signing key to `/data/django-secret`. Django uses it to sign sessions and password reset tokens, and by default this deployment also derives the visitor hash salt from it. A `SECRET` environment variable, if set, takes precedence over the file. The R2 backups do not include the key, so keep a copy as a secure note in a password manager. To restore it, write the saved value to `/data/django-secret` owned by `bear` with mode `0600`, then restart the app. Never commit it.
 
 ## Local check
 
