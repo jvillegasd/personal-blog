@@ -16,11 +16,13 @@ Use that login at `https://edit.jvillegasd.com/accounts/login/`. The editor mana
 
 ## Database backups
 
-`scripts/backup-bearblog.py` takes a consistent SQLite snapshot from the running container, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original. It requires Python 3.11 or later, Docker access, and rclone on the backup host.
+`scripts/backup-bearblog-container.py` runs inside the application container. It takes a consistent SQLite snapshot, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original.
 
-Use a private R2 bucket and an S3 API token scoped to that bucket with Object Read & Write access. Store the rclone config in a private directory on the backup host with permissions `0600`. Configure the remote as `type = s3`, `provider = Cloudflare`, `region = auto`, and use the S3 API endpoint from Cloudflare.
+The live script is `/data/backup/backup.py`. The volume also holds `/data/backup/r2.conf` with permissions `0600`. Its `[r2]` section supplies `endpoint`, `bucket`, `access_key_id`, and `secret_access_key` for a private bucket and a bucket-scoped S3 API token with Object Read & Write access. Store credentials outside source control.
 
-On `targon`, the backup job uses `~/.local/share/personal-blog-backup/` for its script, credentials, and log. Schedule it daily at 03:15 in the server's time zone. The target is `r2:<bucket>/personal-blog/sqlite`.
+In Coolify, open the `personal-blog` application and select **Scheduled Tasks → Back up Bear Blog SQLite to R2**. Coolify runs the task at 01:15 and 02:15 UTC and the script uploads only in the 03:00 Europe/Berlin hour, preserving 03:15 through daylight saving. The other slot records a skip message in its output. For an immediate upload at any time, run `timeout -k 5 300 python /data/backup/backup.py` in the application terminal. The target is `personal-blog/sqlite/` in the R2 bucket.
+
+The previous host cron entry is disabled. Its script and private rclone config on `targon` are available for rollback.
 
 To check a restore, download an object into a private directory, decompress it to a new file, and run SQLite's `PRAGMA integrity_check` on that copy. Stop application writes before replacing a production database. These backups cover the SQLite file. Keep the Django signing key and any future media storage recoverable separately.
 
