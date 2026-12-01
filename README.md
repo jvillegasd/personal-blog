@@ -14,6 +14,16 @@ python manage.py changepassword owner@jvillegasd.com
 
 Use that login at `https://edit.jvillegasd.com/accounts/login/`. The editor manages the homepage and posts. Outbound email and object storage are unconfigured. Repeat the interactive password change if the owner loses access.
 
+## Database backups
+
+`scripts/backup-bearblog.py` takes a consistent SQLite snapshot from the running container, checks its integrity, uploads a compressed copy to R2, and compares the SHA-256 hash of the downloaded object against the original. It requires Python 3.11 or later, Docker access, and rclone on the backup host.
+
+Use a private R2 bucket and an S3 API token scoped to that bucket with Object Read & Write access. Store the rclone config in a private directory on the backup host with permissions `0600`. Configure the remote as `type = s3`, `provider = Cloudflare`, `region = auto`, and use the S3 API endpoint from Cloudflare.
+
+On `targon`, the backup job uses `~/.local/share/personal-blog-backup/` for its script, credentials, and log. Schedule it daily at 03:15 in the server's time zone. The target is `r2:<bucket>/personal-blog/sqlite`.
+
+To check a restore, download an object into a private directory, decompress it to a new file, and run SQLite's `PRAGMA integrity_check` on that copy. Stop application writes before replacing a production database. These backups cover the SQLite file. Keep the Django signing key and any future media storage recoverable separately.
+
 ## Local check
 
 ```sh
