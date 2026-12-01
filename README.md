@@ -56,8 +56,6 @@ The [`Dockerfile`](Dockerfile) holds the whole deployment. It downloads the pinn
 | `start` | Requires a `/data` mount, runs migrations and starts Gunicorn |
 | `backup.py` | Snapshots the database and uploads it to R2 |
 
-`scripts/backup-bearblog.py` is an earlier host-side backup script. The image and the scheduled task do not use it.
-
 ## 🚀 Deploy with Coolify
 
 These steps are for Coolify 4.7.10.
