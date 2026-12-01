@@ -25,6 +25,24 @@ docker run --rm -p 127.0.0.1:8765:8000 \
 In a second terminal, check the public homepage and Atom feed:
 
 ```sh
-curl -fsS -H 'Host: jvillegasd.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8765/
-curl -fsS -H 'Host: jvillegasd.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8765/feed/
+python3 - <<'PY'
+from http.client import HTTPConnection
+from xml.etree import ElementTree
+
+def fetch(path):
+    connection = HTTPConnection("127.0.0.1", 8765, timeout=5)
+    try:
+        connection.request("GET", path, headers={
+            "Host": "jvillegasd.com",
+            "X-Forwarded-Proto": "https",
+        })
+        response = connection.getresponse()
+        assert response.status == 200, (path, response.status)
+        return response.read()
+    finally:
+        connection.close()
+
+assert b"<title>jvillegasd</title>" in fetch("/")
+assert ElementTree.fromstring(fetch("/feed/")).tag == "{http://www.w3.org/2005/Atom}feed"
+PY
 ```
