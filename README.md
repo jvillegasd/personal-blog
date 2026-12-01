@@ -1,0 +1,30 @@
+# Personal Bear Blog
+
+This deployment wraps a pinned revision of Bear Blog for a single owner. The public blog is at `jvillegasd.com` and the editor is at `edit.jvillegasd.com`. The image disables public registration and starts the owner account with no working password.
+
+## Deploy in Coolify
+
+Create an application using Dockerfile without Git and paste the Dockerfile. Expose port `8000` inside Coolify and assign both HTTPS domains to the application. Add a persistent named volume mounted at `/data` before the first deploy. The application refuses to start without that mount. Keep one replica and back up the volume before changes. It contains the SQLite database and Django signing key.
+
+After the first deploy, open the application terminal or use SSH and Docker to run an interactive password change in the running container:
+
+```sh
+python manage.py changepassword owner@jvillegasd.com
+```
+
+Use that login at `https://edit.jvillegasd.com/accounts/login/`. The editor manages the homepage and posts. Outbound email and object storage are unconfigured. Repeat the interactive password change if the owner loses access.
+
+## Local check
+
+```sh
+docker build --tag bearblog-personal:local - < Dockerfile
+docker run --rm -p 127.0.0.1:8765:8000 \
+  --mount type=volume,src=bearblog-personal-local,dst=/data bearblog-personal:local
+```
+
+In a second terminal, check the public homepage and Atom feed:
+
+```sh
+curl -fsS -H 'Host: jvillegasd.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8765/
+curl -fsS -H 'Host: jvillegasd.com' -H 'X-Forwarded-Proto: https' http://127.0.0.1:8765/feed/
+```
