@@ -2,7 +2,9 @@
 FROM alpine/git:2.49.1 AS source
 RUN git init /source && git -C /source fetch --depth=1 \
       https://github.com/HermanMartinus/bearblog.git 5e4f448ae2d746bac45ac52cd54048475a1a4831 \
-    && git -C /source checkout --detach FETCH_HEAD && rm -rf /source/.git
+    && git -C /source checkout --detach FETCH_HEAD && rm -rf /source/.git \
+    && grep -qx 'Django==6\.0\.8' /source/requirements.txt \
+    && sed -i 's/^Django==6\.0\.8$/Django==6.0.10/' /source/requirements.txt
 
 FROM python:3.13-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
