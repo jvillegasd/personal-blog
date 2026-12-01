@@ -8,6 +8,7 @@ import gzip
 import hashlib
 import os
 import shutil
+import signal
 import sqlite3
 import tempfile
 from contextlib import closing
@@ -66,6 +67,10 @@ def upload_and_verify(archive):
     print(f"R2 backup verified: {key}", flush=True)
 
 
+def stop_backup(signum, _frame):
+    raise SystemExit(128 + signum)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--scheduled", action="store_true")
@@ -73,6 +78,7 @@ def main():
     if args.scheduled and datetime.now(ZoneInfo("Europe/Berlin")).hour != 3:
         print("Skipped: this UTC slot is outside the 03:00 hour in Europe/Berlin.", flush=True)
         return
+    signal.signal(signal.SIGTERM, stop_backup)
     os.umask(0o077)
     with (BACKUP / "backup.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
