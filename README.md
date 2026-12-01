@@ -4,7 +4,7 @@ This deployment wraps a pinned revision of Bear Blog for a single owner. The pub
 
 ## Deploy in Coolify
 
-Create an application using Dockerfile without Git and paste the Dockerfile. Expose port `8000` inside Coolify and assign both HTTPS domains to the application. Add a persistent named volume mounted at `/data` before the first deploy. The application refuses to start without that mount. Keep one replica and back up the volume before changes. It contains the SQLite database and Django signing key.
+Create an application using Dockerfile without Git and paste the Dockerfile. Set Domains to `https://jvillegasd.com,https://edit.jvillegasd.com`. After creating the application, verify Ports Exposes is saved as `8000`. Coolify 4.7.10 can default that field to `80` when creating the application through its API. Add a persistent named volume mounted at `/data` before the first deploy. The application refuses to start without that mount. Keep one replica and back up the volume before changes. It contains the SQLite database and Django signing key.
 
 After the first deploy, open the application terminal or use SSH and Docker to run an interactive password change in the running container:
 
